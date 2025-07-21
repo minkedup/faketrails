@@ -1,0 +1,3 @@
+# faketrails
+
+AllTrails hike faker.
