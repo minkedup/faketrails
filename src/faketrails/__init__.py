@@ -11,7 +11,7 @@ import faketrails.hikefile
 
 def dump(args: argparse.Namespace) -> None:
     """`play` command."""
-    with open("hikefile", "rb") as file:
+    with open(args.hikefile, "rb") as file:
         ph, mh = faketrails.hikefile.load_header(file)
 
         print("--- prefix_header")
