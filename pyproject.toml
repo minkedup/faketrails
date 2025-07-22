@@ -15,3 +15,10 @@ faketrails = "faketrails:main"
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "black>=25.1.0",
+    "mypy>=1.17.0",
+    "pylint>=3.3.7",
+]
