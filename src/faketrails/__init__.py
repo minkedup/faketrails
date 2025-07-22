@@ -4,9 +4,42 @@ Fake Trail Traversal.
 
 from typing import TypeAlias
 import io
+import time
 import argparse
 import dataclasses
+
+import faketrails.adb
 import faketrails.hikefile
+
+
+def play(args: argparse.Namespace) -> None:
+    """
+    `play` commmand.
+
+    Play back a HikeFile.
+    """
+
+    with open(args.hikefile, "rb") as file:
+        ph, mh = faketrails.hikefile.load_header(file)
+        assert ph.version == 1
+        assert isinstance(mh, faketrails.hikefile.MetaHeaderV1)
+
+        # sample rate in ms to s
+        sample_rate_s = mh.sample_rate / 1000
+
+        records = faketrails.hikefile.load_records(file)
+        for record in records:
+            kind = record[0]
+            vs = record[1:]
+
+            match kind:
+                case faketrails.hikefile.RecordKind.SET_LOCATION:
+                    latitude, longitude = vs
+                    faketrails.adb.set_location(latitude, longitude)
+                case _:
+                    raise ValueError(f"cannot handle {kind}")
+
+            time.sleep(sample_rate_s)
 
 
 def dump(args: argparse.Namespace) -> None:
@@ -34,13 +67,15 @@ def dump(args: argparse.Namespace) -> None:
             print(record)
 
 
-COMMANDS = {"dump": dump}
+COMMANDS = {"play": play, "dump": dump}
 
 
 def main() -> None:
     """Parse Arguments."""
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="cmd", required=True)
+    play_parser = subparsers.add_parser("play", help="playback contents of hikefile")
+    play_parser.add_argument("hikefile", help="the hikefile to play")
     dump_parser = subparsers.add_parser(
         "dump", help="dump contents of hikefile in a human readable format"
     )
