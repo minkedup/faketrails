@@ -104,8 +104,7 @@ def load_records(io: BinaryIO) -> Iterable[Record]:
         kind_bytes = io.read(RECORD_KIND_SIZE)
         if len(kind_bytes) != RECORD_KIND_SIZE:
             return None
-
-        kind_raw = struct.unpack(RECORD_KIND_STRUCT, kind_bytes)
+        kind_raw, *_ = struct.unpack(RECORD_KIND_STRUCT, kind_bytes)
         try:
             kind = RecordKind(kind_raw)
         except ValueError:
