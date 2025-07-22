@@ -10,7 +10,12 @@ import faketrails.hikefile
 
 
 def dump(args: argparse.Namespace) -> None:
-    """`play` command."""
+    """
+    `dump` command.
+
+    Dump the contents of a HikeFile in a human-readable format for debugging
+    purposes.
+    """
     with open(args.hikefile, "rb") as file:
         ph, mh = faketrails.hikefile.load_header(file)
 
