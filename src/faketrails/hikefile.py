@@ -7,7 +7,6 @@ Serialization and De-Serialization of HikeFile format.
 from typing import TypeAlias, Literal, BinaryIO, Iterable, Sequence, Any
 import enum
 import struct
-import itertools
 import dataclasses
 
 
