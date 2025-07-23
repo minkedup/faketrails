@@ -25,8 +25,8 @@ def extract_points(path: str) -> Sequence[LatitudeLongitude]:
         parts = text.strip().split(",")
         assert len(parts) == 2
 
-        latitude = float(parts[0].strip())
-        longitude = float(parts[1].strip())
+        longitude = float(parts[0].strip())
+        latitude = float(parts[1].strip())
 
         pair = (latitude, longitude)
         pairs.append(pair)
