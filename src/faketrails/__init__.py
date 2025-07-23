@@ -14,6 +14,7 @@ import geopy.distance  # type: ignore
 
 import faketrails.adb
 import faketrails.kml
+import faketrails.altitude
 import faketrails.hikefile
 
 
@@ -184,17 +185,26 @@ def lerpkml(args: argparse.Namespace) -> None:
             break
         s += 1
 
+    altitudes = faketrails.altitude.get_altitudes(created)
+
     with open(args.output, "wb") as file:
         ph_header = faketrails.hikefile.PrefixHeader(1)
         mh_header = faketrails.hikefile.MetaHeaderV1(sample_rate)
 
         def to_record(
-            lat_long: faketrails.kml.LatitudeLongitude,
-        ) -> faketrails.hikefile.SetLocationRecord:
-            lat, long = lat_long
-            return (faketrails.hikefile.RecordKind.SET_LOCATION, lat, long)
+            i_lat_long: tuple[int, faketrails.kml.LatitudeLongitude],
+        ) -> faketrails.hikefile.SetLocationAltitudeRecord:
+            i, (lat, long) = i_lat_long
+            altitude = altitudes[i]
 
-        records = map(to_record, created)
+            return (
+                faketrails.hikefile.RecordKind.SET_LOCATION_ALTITUDE,
+                lat,
+                long,
+                altitude,
+            )
+
+        records = map(to_record, enumerate(created))
         faketrails.hikefile.dump(file, (ph_header, mh_header), records)
 
 
