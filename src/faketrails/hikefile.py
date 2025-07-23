@@ -146,7 +146,7 @@ def dump(io: BinaryIO, header: CombinedHeader, records: Iterable[Record]) -> Non
         kind = record[0]
         body = record[1:]
 
-        kind_bytes = struct.pack(RECORD_KIND_STRUCT, kind)
+        kind_bytes = struct.pack(RECORD_KIND_STRUCT, kind.value)
 
         body_fmt = RECORD_BODY_STRUCT[kind]
         body_bytes = struct.pack(body_fmt, *body)
