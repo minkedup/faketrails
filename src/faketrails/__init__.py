@@ -5,11 +5,19 @@ Fake Trail Traversal.
 from typing import TypeAlias
 import io
 import time
+import decimal
 import argparse
+import itertools
 import dataclasses
 
+import geopy.distance  # type: ignore
+
 import faketrails.adb
+import faketrails.kml
 import faketrails.hikefile
+
+
+AVERAGE_HUMAN_WALKING_SPEED_KM_PER_HOUR = 4.8
 
 
 def play(args: argparse.Namespace) -> None:
@@ -69,7 +77,121 @@ def dump(args: argparse.Namespace) -> None:
             print(record)
 
 
-COMMANDS = {"play": play, "dump": dump}
+_LERPKML_DISTANCE_PRECISION = 10
+
+
+def _lerp(v0: float, v1: float, t: float) -> float:
+    return (1 - t) * v0 + t * v1
+
+
+def _lerp_points(
+    p0: faketrails.kml.LatitudeLongitude, p1: faketrails.kml.LatitudeLongitude, t: float
+) -> faketrails.kml.LatitudeLongitude:
+    p0_lat, p0_long = p0
+    p1_lat, p1_long = p1
+
+    n_lat = _lerp(p0_lat, p1_lat, t)
+    n_long = _lerp(p0_long, p1_long, t)
+
+    return (n_lat, n_long)
+
+
+def lerpkml(args: argparse.Namespace) -> None:
+    """
+    `lerpklm` command.
+
+    Create a HikeFile that does a very simple linear interpolation of the points
+    in the provided KLM file according to some variables.
+    """
+
+    # pace in km/hr
+    pace_km_hr: decimal.Decimal = decimal.Decimal(args.pace)
+    pace_km_s: decimal.Decimal = pace_km_hr / 3600
+
+    # sampling rate in milliseconds
+    sample_rate: int = args.sample_rate
+
+    points = faketrails.kml.extract_points(args.kml)
+
+    # XXX(mwp): sum of total distance travelled at that point; calculated using
+    # the latitude and longitude coordinates
+    totals: list[decimal.Decimal] = [decimal.Decimal(0)]
+
+    for i in range(1, len(points)):
+        previous = totals[i - 1]
+
+        span_obj = geopy.distance.distance(points[i - 1], points[i])
+        span_km = span_obj.km
+
+        span = decimal.Decimal(span_km)
+        span = round(span, _LERPKML_DISTANCE_PRECISION)
+
+        total = previous + span
+        totals.append(total)
+    end = totals[-1]
+
+    created = []
+
+    s = 0
+    while True:
+        time_ms: int = s * sample_rate
+        time_s: decimal.Decimal = decimal.Decimal(time_ms / 1000)
+
+        # XXX(mwp): total distance traversed up to this sample point; make sure
+        # that it cannot be greater than the end amount
+        at = pace_km_s * time_s
+        at = round(at, _LERPKML_DISTANCE_PRECISION)
+        at = min(at, end)
+
+        # XXX(mwp): find the index of the upper bound segment
+        found = 0
+        for i, total in enumerate(totals):
+            if total > at:
+                found = i
+                break
+
+        # XXX(mwp): special case: at is greater than or equal to the last total
+        # value; infer the correct value
+        if found == 0:
+            found = len(totals) - 1
+        assert found != 0
+
+        # XXX(mwp): get the minimum and maximum distances within this segment
+        minimum = totals[found - 1]
+        maximum = totals[found]
+
+        distance = maximum - minimum
+        index = at - minimum
+
+        portion_d = round(index / distance, 2)
+        portion_d = max(portion_d, decimal.Decimal(0.01))
+        portion = float(portion_d)
+
+        p_start = points[found - 1]
+        p_end = points[found]
+
+        lerped = _lerp_points(p_start, p_end, portion)
+        created.append(lerped)
+
+        if at == end:
+            break
+        s += 1
+
+    with open(args.output, "wb") as file:
+        ph_header = faketrails.hikefile.PrefixHeader(1)
+        mh_header = faketrails.hikefile.MetaHeaderV1(sample_rate)
+
+        def to_record(
+            lat_long: faketrails.kml.LatitudeLongitude,
+        ) -> faketrails.hikefile.SetLocationRecord:
+            lat, long = lat_long
+            return (faketrails.hikefile.RecordKind.SET_LOCATION, lat, long)
+
+        records = map(to_record, created)
+        faketrails.hikefile.dump(file, (ph_header, mh_header), records)
+
+
+COMMANDS = {"play": play, "dump": dump, "lerpkml": lerpkml}
 
 
 def main() -> None:
@@ -82,6 +204,30 @@ def main() -> None:
         "dump", help="dump contents of hikefile in a human readable format"
     )
     dump_parser.add_argument("hikefile", help="the hikefile to dump")
+    lerpkml_parser = subparsers.add_parser(
+        "lerpkml", help="simply linearly interpolate points in klm"
+    )
+    lerpkml_parser.add_argument("kml", help="input kml file")
+    lerpkml_parser.add_argument(
+        "-o",
+        "--output",
+        help="output hikefile (default %(default)s)",
+        default="hikefile",
+    )
+    lerpkml_parser.add_argument(
+        "-s",
+        "--sample-rate",
+        help="sample rate of the gps (default %(default)s ms)",
+        type=int,
+        default=2500,
+    )
+    lerpkml_parser.add_argument(
+        "-p",
+        "--pace",
+        help="flat rate of travel (default %(default)s km/h)",
+        type=float,
+        default=4.8,
+    )
     args = parser.parse_args()
 
     command = COMMANDS[args.cmd]
