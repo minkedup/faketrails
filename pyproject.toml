@@ -7,7 +7,9 @@ authors = [
     { name = "Mickey P", email = "me@minkedup.xyz" }
 ]
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "geopy>=2.4.1",
+]
 
 [project.scripts]
 faketrails = "faketrails:main"
