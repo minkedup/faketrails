@@ -49,6 +49,7 @@ class RecordKind(enum.Enum):
     """Type of Record."""
 
     SET_LOCATION = 0
+    SET_LOCATION_ALTITUDE = 1
 
 
 RECORD_KIND_STRUCT = "!B"
@@ -57,10 +58,16 @@ RECORD_KIND_SIZE = 1
 # (latitude: float, longitude: float) - `!dd`
 SetLocationRecord: TypeAlias = tuple[Literal[RecordKind.SET_LOCATION], float, float]
 
-Record: TypeAlias = SetLocationRecord
+# (latitude: float, longitude: float, altitude: float) - `!ddd`
+SetLocationAltitudeRecord: TypeAlias = tuple[
+    Literal[RecordKind.SET_LOCATION_ALTITUDE], float, float, float
+]
+
+Record: TypeAlias = SetLocationRecord | SetLocationAltitudeRecord
 
 RECORD_BODY_STRUCT: dict[RecordKind, str] = {
     RecordKind.SET_LOCATION: "!dd",
+    RecordKind.SET_LOCATION_ALTITUDE: "!ddd",
 }
 
 
