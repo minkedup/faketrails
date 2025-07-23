@@ -42,10 +42,17 @@ def play(args: argparse.Namespace) -> None:
 
             match kind:
                 case faketrails.hikefile.RecordKind.SET_LOCATION:
-                    latitude, longitude = vs
+                    latitude, longitude, *_ = vs
                     print(f"info: setting latitude={latitude}, longitude={longitude}")
 
                     faketrails.adb.set_location(latitude, longitude)
+                case faketrails.hikefile.RecordKind.SET_LOCATION_ALTITUDE:
+                    latitude, longitude, altitude, *_ = vs  # type: ignore
+                    print(
+                        f"info: setting latitude={latitude}, longitude={longitude}, altitude={altitude}"
+                    )
+
+                    faketrails.adb.set_location(latitude, longitude, altitude)
                 case _:
                     raise ValueError(f"cannot handle {kind}")
 
