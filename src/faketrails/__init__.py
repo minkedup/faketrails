@@ -7,6 +7,7 @@ import io
 import time
 import decimal
 import argparse
+import datetime
 import itertools
 import dataclasses
 
@@ -83,6 +84,35 @@ def dump(args: argparse.Namespace) -> None:
         print("--- records")
         for record in faketrails.hikefile.load_records(file):
             print(record)
+
+
+def info(args: argparse.Namespace) -> None:
+    """
+    `info` command.
+
+    Analyze a HikeFile and print out important derived properties.
+    """
+
+    with open(args.hikefile, "rb") as file:
+        ph, mh = faketrails.hikefile.load_header(file)
+        sample_rate: int = mh.sample_rate
+
+        n_records = 0
+
+        records = faketrails.hikefile.load_records(file)
+        for _ in records:
+            n_records += 1
+
+        total_ms = n_records * sample_rate
+        total_d = datetime.timedelta(milliseconds=total_ms)
+
+        print("--- prefix_header")
+        print(f"version: {ph.version}")
+
+        print("--- hike")
+        print(f"n_records:        {n_records}")
+        print(f"sample_rate (ms): {sample_rate}")
+        print(f"total runtime:    {total_d}")
 
 
 _LERPKML_DISTANCE_PRECISION = 10
@@ -208,7 +238,7 @@ def lerpkml(args: argparse.Namespace) -> None:
         faketrails.hikefile.dump(file, (ph_header, mh_header), records)
 
 
-COMMANDS = {"play": play, "dump": dump, "lerpkml": lerpkml}
+COMMANDS = {"play": play, "dump": dump, "info": info, "lerpkml": lerpkml}
 
 
 def main() -> None:
@@ -221,6 +251,10 @@ def main() -> None:
         "dump", help="dump contents of hikefile in a human readable format"
     )
     dump_parser.add_argument("hikefile", help="the hikefile to dump")
+    info_parser = subparsers.add_parser(
+        "info", help="derive useful information from analyzing a hikefile"
+    )
+    info_parser.add_argument("hikefile", help="the hikefile to analyze")
     lerpkml_parser = subparsers.add_parser(
         "lerpkml", help="simply linearly interpolate points in klm"
     )
