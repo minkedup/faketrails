@@ -1,6 +1,7 @@
 [project]
 name = "faketrails"
 version = "0.1.0"
+license = "MIT"
 description = "AllTrails Hike Faker"
 readme = "README.md"
 authors = [
